@@ -1,0 +1,5 @@
+*.lean -text
+*.json -text
+*.pdf binary
+*.toml -text
+lean-toolchain -text
