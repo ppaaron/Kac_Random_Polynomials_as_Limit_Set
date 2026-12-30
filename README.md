@@ -1,91 +1,119 @@
-# KacChapterSeven
+# Real roots of Kac polynomials in Lean 4
 
-本项目形式化《ERDOS (27)(1)》第 7 章三个例子。正式目标是正文第 3–4 页定理 1.4 的三项结论。第 58–59 页解释三个构造，附录 C 给出技术证明。
+Formalizations accompanying **[The Limit Point Set of Real Roots of Random Polynomials: A Resolution of Erdős Problem 521](https://arxiv.org/abs/2611.16157v3)**
 
-**总定理入口为 [Theorem14.lean](KacChapterSeven/Theorem14.lean) 的 `KacChapterSeven.theorem_1_4_verified : Theorem14`。** 该定理直接合并三个例子的证明。精确命题见 [PaperStatements.lean](KacChapterSeven/PaperStatements.lean)，分布与参数见 [Laws.lean](KacChapterSeven/Laws.lean)。
+Zengjing Chen, Xiaodong Liu, Jie Peng, Hanchao Wang and Mingjian Zhang
 
-令 μ = 1/π，d 满足论文中的 J(d) = 1，Rₙ 为全实轴上互异实根的个数。三种系数律都绝对连续，均值为零，一阶绝对矩有限，二阶矩无穷。以下根数结论均几乎必然成立。
+[Paper (PDF)](https://arxiv.org/pdf/2611.16157v3) · [Main theorem in Lean](vendor/baseline/KacSecondMomentLimitSet/MainTheorem.lean#L22) · [Theorem index](#theorem-index) · [Local verification](#local-verification) · [中文导读](#中文导读)
 
-| 论文位置 | 证明入口 | 结论 |
+The four Lean libraries in this repository cover the almost-sure limit set under finite variance, the random-sign case of Erdős Problem 521, earlier results under stronger moment hypotheses, and three infinite-variance constructions. `KacChapterSeven` is the name of the Lake package and of the fourth library.
+
+## Main result
+
+Use **one infinite sequence** of i.i.d. real coefficients to form all the polynomials $f_n(x)=\sum_{j=0}^n \xi_j x^j$. Let $R_n$ count the distinct real roots of $f_n$ and let $I_n$ count those in $[-1,1]$. Write $\mathcal C$ for the set of subsequential limits.
+
+If the coefficients have mean zero and finite positive variance, then almost surely
+
+$$
+\frac{I_n}{\log n}\longrightarrow\frac{1}{\pi},
+\qquad
+\mathcal C\left(\frac{R_n}{\log n}\right)
+=\left[\frac{1}{\pi},\frac{1}{\pi}+d\right].
+$$
+
+The [finite-variance theorem](vendor/baseline/KacSecondMomentLimitSet/MainTheorem.lean#L22) also gives $[0,d]$ as the limit set of $(R_n-I_n)/\log n$ on the same event. The constant $d>1/\pi$ is the [unique solution](vendor/baseline/KacSecondMomentLimitSet/PaperStatements.lean#L42) of $J(d)=1$, where the paper's rate function $J$ is [`kacRate`](vendor/baseline/KacLimitSet2611/PressureCritical.lean#L125).
+
+For independent symmetric signs, the [specialized theorem](vendor/baseline/KacLimitSet2611/KacSymmetricSignLimits.lean#L50) gives the entire interval. Its endpoints are distinct, so $R_n/\log n$ almost surely has no limit. This gives the negative answer to [Erdős Problem 521](https://www.erdosproblems.com/521) in the random-sign model.
+
+## Theorem index
+
+References follow [arXiv:2611.16157v3](https://arxiv.org/abs/2611.16157v3). Some Lean names retain the numbering of earlier manuscripts. For example, `KacSecondMomentLimitSet.PaperTheorem11` combines the conclusions of v3 Theorems 1.1 and 1.2.
+
+| Paper | Lean entry point | What the statement gives |
 | --- | --- | --- |
-| §7.1，附录 C.1 | [example_one_verified](KacChapterSeven/ExampleOne.lean) | Rₙ/log n 的下极限 ≤ μ/2，上极限 ≥ μ+d+10⁻⁸ |
-| §7.2，附录 C.2 | [example_two_verified](KacChapterSeven/ExampleTwo.lean) | 对所有充分大的 L，μ < liminf Rₙ/log n ≤ limsup Rₙ/log n < μ+d |
-| §7.3，附录 C.3 | [example_three_verified](KacChapterSeven/ExampleThree.lean) | 存在具有光滑对称密度且所有 0 < p < 2 阶绝对矩有限的构造。内根数除以 log n 趋于 μ，Rₙ/log n 的极限集恰为 [μ, μ+d] |
+| Theorem 1.1, Section 3 | [`second_moment_inner_strong_law`](vendor/baseline/KacSecondMomentLimitSet/SecondMomentInnerStrongLaw.lean) | The inner strong law for standardized coefficients. |
+| Theorem 1.2, Sections 4–6 | [`second_moment_exterior_limit_set`](vendor/baseline/KacSecondMomentLimitSet/SecondMomentExteriorLimitSet.lean) | The exterior limit interval from the upper bound and the attainable cluster points. |
+| Theorems 1.1–1.2 | [`finite_second_moment_limit_sets`](vendor/baseline/KacSecondMomentLimitSet/MainTheorem.lean#L22) | The inner law and both limit intervals for arbitrary finite positive variance. |
+| Corollary 1.3 | [`iidKac_symmetric_sign_limit_intervals`](vendor/baseline/KacLimitSet2611/KacSymmetricSignLimits.lean#L50) | The stronger interval statement for symmetric signs, implying nonconvergence. |
+| Theorem 1.4, Section 7 and Appendix C | [`theorem_1_4_verified`](KacChapterSeven/Theorem14.lean#L14) | Combines the three [formal statements](KacChapterSeven/PaperStatements.lean) detailed below. |
 
-例一用任意晚仍可达到指定阈值的次数来表述上下极限不等式，允许上极限为正无穷。例二同时证明参数存在、级数几乎必然绝对收敛，以及归一化根数最终有上界。例三用同一对确定性参数序列实现分布和根数结论。
+**Reading the finite-variance proof.** The [standardized proof](vendor/baseline/KacSecondMomentLimitSet/SecondMomentFullConclusion.lean) adds the inner limit to the exterior interval. [Rescaling](vendor/baseline/KacSecondMomentLimitSet/VarianceRescaling.lean) removes the unit-variance assumption. The definitions of [root count](vendor/baseline/KacLimitSet2611/RootCounts.lean), [normalization](vendor/baseline/KacLimitSet2611/LowerLimit.lean#L14) and [`HasKacLimitInterval`](vendor/baseline/KacLimitSet2611/KacLimitIntervalTheorem.lean#L13) specify the counting convention, the two endpoints, all increasing-subsequence limits and the intersection of tail closures.
 
-## 已验证版本
+### Infinite-variance examples
 
-严格验证命令 `python verify.py` 已返回 0。三个例子和定理 1.4 的四项证明均直接通过类型检查，3,210 条声明的公理审计通过。四项最终定理仅依赖 `propext`、`Classical.choice`、`Quot.sound`。
+All three [coefficient laws](KacChapterSeven/Laws.lean) are absolutely continuous, integrable and centered, with infinite second moment. Put $\mu=1/\pi$ and $X_n=R_n/\log n$. The following conclusions hold almost surely.
 
-本章的 696 个文件加上总入口 `KacChapterSeven.lean` 共 697 个模块，48,852 行 Lean 源码，含空行及注释。该统计排除前三个项目的源码、类型检查、审计清单与临时文件。最后一轮严格验证重新编译了 8 个模块，复用了 689 个已验证的本章模块和 1,635 个已验证的前序模块。
+| Construction | Formalized conclusion | Proof |
+| --- | --- | --- |
+| (i) Outward movement | $\liminf X_n\leq\mu/2$ and $\limsup X_n\geq\mu+d+10^{-8}$. The statement uses arbitrarily late visits to allow an unbounded upper limit. | [`example_one_verified`](KacChapterSeven/ExampleOne.lean#L37) |
+| (ii) Inward movement | For all sufficiently large parameters $L$, $\mu<\liminf X_n\leq\limsup X_n<\mu+d$. | [`example_two_verified`](KacChapterSeven/ExampleTwo.lean#L29) |
+| (iii) Preservation | The inner strong law and the entire interval $[\mu,\mu+d]$ persist for a smooth symmetric law with finite absolute moments of every order $0<p<2$. | [`example_three_verified`](KacChapterSeven/ExampleThree.lean#L47) |
 
-## 本地验证
+**Version and scope.** The [bundled 104-page manuscript](source/manuscript.pdf) is the earlier text pinned by the [verification lock](source/baseline-lock.json). The 106-page v3 expands parts (i) and (ii) with inner-root assertions, including a simultaneous subsequence in (i). The bundled `ExampleOne` and `ExampleTwo` state the whole-line bounds above. See also the [inner lower bound for (ii)](KacChapterSeven/InwardLower.lean#L17). This index does not claim coverage of all those additional assertions or of the exceedance-count exponent in v3 Theorem 6.1.
 
-在本机 PowerShell 中进入本文件所在目录，运行下列命令。
+## Four Lean libraries
 
-```powershell
-Set-Location -LiteralPath 'D:\Codex\Workspaces\2026-09-07\w-x\KacLimitSet2611\KacChapterSeven'
-python verify.py
-$LASTEXITCODE
-```
+All four libraries are declared in [`lakefile.toml`](lakefile.toml). The first three are included as Lean source under [`vendor/baseline`](vendor/baseline). A separate checkout of those projects is unnecessary.
 
-- **通过标准**为末行 `Chapter 7: complete` 且退出码为 0。校验中若缺少主定理会返回 2，出现编译或审计错误会返回 1。报告见 [verification.json](audit/verification.json)，检查 `theorem_1_4_complete` 为真且 `open_targets`、`unexpected_axioms` 为空。
-- 默认命令会核对前三个项目 1,635 份源码和编译文件的 SHA-256，复用相邻的 `KacSecondMomentLimitSet` 下的已验证模块。本项目也只复用源码、编译文件和依赖均通过校验的模块。每次都重新执行声明审计和主命题类型检查。本机已有 Mathlib 缓存，可离线验证。
-- 使用 `python verify.py --fresh` 重新编译本项目全部新模块。在内存受限时可加 `--jobs 1`。开发选项 `--progress` 允许缺少主目标时返回 0，正式验收请省略它。
-- 如无相邻项目编译文件，在本目录按锁文件准备 Mathlib 与全部依赖后可用 `python verify.py --rebuild-baseline`。可用 `--cache-root` 指定包含 mathlib 及其依赖的 Lake packages 目录。该模式从 `vendor/baseline` 编译前三个项目，耗时较长。
-- `lake build` 只编译 Lean 库。完整性和公理审计由 `verify.py` 另行执行。本机检查使用 Lean 4.30.0-rc2 的 Windows 编译器及锁定的 Mathlib 版本。编译器版本字串按 `source/baseline-lock.json` 严格核对。
+| Library | Result to start with | Modules | Lean lines |
+| --- | --- | ---: | ---: |
+| [`KacLimitSet2611`](vendor/baseline/KacLimitSet2611.lean) | [Exponential moment](vendor/baseline/KacLimitSet2611/KacLimitIntervalTheorem.lean#L41) and [symmetric signs](vendor/baseline/KacLimitSet2611/KacSymmetricSignLimits.lean#L50) | 652 | 63,346 |
+| [`KacFiniteMomentLimitSet`](vendor/baseline/KacFiniteMomentLimitSet.lean) | [Finite absolute moment of order $2+\varepsilon$](vendor/baseline/KacFiniteMomentLimitSet/MainTheorem.lean#L30) | 595 | 42,473 |
+| [`KacSecondMomentLimitSet`](vendor/baseline/KacSecondMomentLimitSet.lean) | [Finite positive variance](vendor/baseline/KacSecondMomentLimitSet/MainTheorem.lean#L22) | 388 | 22,915 |
+| [`KacChapterSeven`](KacChapterSeven.lean) | [Three infinite-variance laws](KacChapterSeven/Theorem14.lean) | 697 | 48,852 |
+| **Total** | | **2,332** | **177,586** |
 
-### 从源码压缩包独立重建
+Counts include each library's root module, comments and blank lines. They exclude the standalone check files, dependencies and generated build products.
 
-压缩包将本章、三个前序项目的证明源码、原稿、锁文件与验证脚本放在同一个目录下。编译产物、外部依赖、临时草稿、运行日志和验证报告均未打包。解压到较短的路径，在 Windows 上准备好 Git、Python 3 和 elan 后，进入包含 `verify.py` 的目录。首次获取依赖需要联网和足够的磁盘空间。
+## Local verification
 
-```powershell
+Install Git and [elan](https://github.com/leanprover/elan). The repository pins [Lean 4.30.0-rc2](lean-toolchain) and [Mathlib](lake-manifest.json). Use a short checkout path on Windows. The first build needs network access for dependencies.
+
+```sh
+git clone https://github.com/ppaaron/Kac_Random_Polynomials_as_Limit_Set.git kac
+cd kac
 lean --version
 lake exe cache get
-python verify.py --rebuild-baseline
-$LASTEXITCODE
+lake build KacLimitSet2611 KacFiniteMomentLimitSet KacSecondMomentLimitSet KacChapterSeven
+lake env lean Statements.lean
 ```
 
-如已准备好同一版本的 Mathlib 及依赖，可跳过获取缓存的步骤，直接指定 packages 目录。本机使用的目录如下。
+[`Statements.lean`](Statements.lean) checks the finite-variance theorem against its named proposition and checks the three examples and their conjunction. To inspect the types and axiom dependencies directly, save the following as `Check.lean` in the repository root and run `lake env lean Check.lean` after the build.
+
+```lean
+import KacLimitSet2611.KacSymmetricSignLimits
+import KacFiniteMomentLimitSet.MainTheorem
+import KacSecondMomentLimitSet.MainTheorem
+import KacChapterSeven.Theorem14
+
+#check KacSecondMomentLimitSet.finite_second_moment_limit_sets
+#print axioms KacSecondMomentLimitSet.finite_second_moment_limit_sets
+#print axioms KacSecondMomentLimitSet.d_rate_unique
+#print axioms KacLimitSet2611.iidKac_symmetric_sign_limit_intervals
+#print axioms KacLimitSet2611.iidKac_theorem_one_two
+#print axioms KacFiniteMomentLimitSet.finite_two_add_epsilon_moment_limit_sets
+#print axioms KacChapterSeven.theorem_1_4_verified
+```
+
+The six `#print axioms` commands report only `propext`, `Classical.choice` and `Quot.sound`.
+
+### Additional audit on Windows
+
+[`verify.py`](verify.py) uses a separate build directory and checks the exact compiler string for **64-bit Windows**. With Python 3.9+ and the pinned Mathlib cache prepared by `lake exe cache get`, a standalone checkout can rebuild all four libraries and run the chapter audit with this command.
 
 ```powershell
-python verify.py --rebuild-baseline --cache-root 'D:\llm\lean4\GeometryProject\.lake\packages'
+python verify.py --rebuild-baseline
 ```
 
-重建过程会生成 `audit/verification.json` 和各模块的检查日志。这里列出的是独立重建方法，本次验收使用上面的本机校验模式。
+The script checks the 1,635 earlier source files, the [locked definitions](source/target-lock.json), the [chapter declarations](Audit.lean) and the four [witness types](audit/WitnessChecks.lean). Success means exit code 0 and `Chapter 7: complete`. The local report is written to `audit/verification.json`. The label refers to the final chapter audit. Use `--jobs 1` to reduce peak memory. Running `python verify.py` without `--rebuild-baseline` requires matching compiled files in a sibling `KacSecondMomentLimitSet` checkout.
 
-## 从哪里阅读
+## 中文导读
 
-| 文件 | 内容 |
-| --- | --- |
-| [Laws.lean](KacChapterSeven/Laws.lean) | 三个分布、参数递推、平滑性与矩条件的原始定义 |
-| [PaperStatements.lean](KacChapterSeven/PaperStatements.lean) | `ExampleOne`、`ExampleTwo`、`ExampleThree`、`Theorem14` 的精确命题 |
-| [ExampleOne.lean](KacChapterSeven/ExampleOne.lean) | 第一例的完整证明入口 `example_one_verified : ExampleOne` |
-| [InwardLower.lean](KacChapterSeven/InwardLower.lean) | 第二例对所有充分大次数的严格下界 `inward_strict_lower` |
-| [InwardJoint.lean](KacChapterSeven/InwardJoint.lean) | 第二例的条件推导。由联合估计得到单次数尾界和定理 1.4 |
-| [ShortAnnuli.lean](KacChapterSeven/ShortAnnuli.lean) | 第二例对任意选取的少量二进环带证明根数上尾界 |
-| [EndTail.lean](KacChapterSeven/EndTail.lean) | 附录 C.2.4 的两个端区，含正负两侧和两种顺序 |
-| [GapProductTilt.lean](KacChapterSeven/GapProductTilt.lean) | 间隙中的高斯参考过程与可用标记在倾斜后的乘积结构 |
-| [GapComparison.lean](KacChapterSeven/GapComparison.lean) | 附录 C.2.5 两侧间隙根数与高斯参考根数的上界比较 |
-| [OrdinaryEstimate.lean](KacChapterSeven/OrdinaryEstimate.lean) | 从普通层估计到例二联合上界的推导 |
-| [SharpGroup.lean](KacChapterSeven/SharpGroup.lean) | 例二普通层单组的确定性计数界 |
-| [LargeException.lean](KacChapterSeven/LargeException.lean) | 大根数事件的条件概率界，含正负两侧的测试 |
-| [NarrowVerified.lean](KacChapterSeven/NarrowVerified.lean) 与 [WideVerified.lean](KacChapterSeven/WideVerified.lean) | 例二两个阈值范围内的多项式余项估计 |
-| [ExampleTwo.lean](KacChapterSeven/ExampleTwo.lean) | 第二例的完整证明入口 `example_two_verified : ExampleTwo` |
-| [ExampleThree.lean](KacChapterSeven/ExampleThree.lean) | 第三例的完整证明入口 `example_three_verified : ExampleThree` |
-| [OutwardLiminf.lean](KacChapterSeven/OutwardLiminf.lean) | 第一例的全实轴下极限 `outward_liminf` |
-| [OutwardPositive.lean](KacChapterSeven/OutwardPositive.lean) | 第一例在同一子列上没有外根且正半内区间根数为 o(log n) |
-| [MainTheorem.lean](KacChapterSeven/MainTheorem.lean) | 无条件的 `three_constructions`，以及带估计前提的 `theorem_1_4_of_estimates` |
-| [Theorem14.lean](KacChapterSeven/Theorem14.lean) | 第七章三个例子的总定理 |
-| [Statements.lean](Statements.lean) | 直接检查四个目标的证明类型、前一项目的定理 1.1 和中间结果 |
-| [证明导读](PROOFS.md) | 各例的证明路线、关键引理和附录定位 |
-| [验证报告](audit/verification.json) | 源码与编译文件摘要、声明依赖的公理、无条件主目标状态 |
+本仓库收录论文《[随机多项式实根数的极限点集](https://arxiv.org/abs/2611.16157v3)》相关的四个 Lean 4 库。建议从[有限二阶矩总定理](vendor/baseline/KacSecondMomentLimitSet/MainTheorem.lean#L22)读起。四个库使用同一套互异实根计数定义，所有次数的多项式共用同一列独立同分布系数。
 
-## 验证范围
+- **有限正方差**　系数均值为零时，内区间 $[-1,1]$ 的归一化根数几乎必然收敛到 $1/\pi$，外区间和全实轴的极限集分别为 $[0,d]$ 和 $[1/\pi,1/\pi+d]$。这对应 v3 的定理 1.1、1.2。[常数 $d$](vendor/baseline/KacSecondMomentLimitSet/PaperStatements.lean#L42) 满足 $d>1/\pi$ 且 $J(d)=1$。
+- **Erdős 第 521 题**　[随机符号专门定理](vendor/baseline/KacLimitSet2611/KacSymmetricSignLimits.lean#L50)给出完整极限区间，从而推出推论 1.3 的几乎必然不收敛。另可查看[指数矩](vendor/baseline/KacLimitSet2611/KacLimitIntervalTheorem.lean#L41)和 [$2+\varepsilon$ 阶矩](vendor/baseline/KacFiniteMomentLimitSet/MainTheorem.lean#L30)下的结果。
+- **无限方差**　[定理 1.4 的三个构造](KacChapterSeven/Theorem14.lean)分别展示全实轴极限端点向外移动、向内移动以及内区间强律和全实轴极限集同时保持。详见[精确命题](KacChapterSeven/PaperStatements.lean)和[中文证明导读](PROOFS.md)。
+- **版本范围**　仓库锁定的原稿为 104 页。106 页的 v3 在前两例中补充了内根结论。这里列出的形式化范围以 Lean 命题为准，未将这些新增结论全部列为已验证，也未列入定理 6.1 的超越次数增长指数。
 
-`source/manuscript.pdf` 保存所给原稿，`source/target-lock.json` 固定分布定义和定理陈述。新证明源码位于 `KacChapterSeven/`，总入口为 `KacChapterSeven.lean`。早先项目的代码在 `vendor/baseline/`，未修改原项目。
-
-`Audit.lean` 逐项执行 `#print axioms`。只允许 Lean 的 `propext`、`Classical.choice` 和 `Quot.sound`，并检查缺失声明、编译警告和证明占位符。新增声明后可用 `python verify.py --write-audit` 刷新清单，再执行验证命令。临时开发文件和缓存均不参与证明。
-
-验证程序另外生成并编译 [WitnessChecks.lean](audit/WitnessChecks.lean)，分别检查三例和总定理能直接赋给原定命题，保证最终结果不再要求外加的估计假设。论文与正式命题的对应关系可以对照 [所给原稿](source/manuscript.pdf) 第 3–4 页及第 58–59 页人工核对。Lean 检查的是这些命题及其证明。
+[本地验证](#local-verification)中第一组命令编译全部四个库。若从 GitHub 独立克隆并需要额外审计，在符合锁定编译器版本的 Windows 环境中运行 `python verify.py --rebuild-baseline`。末行 `Chapter 7: complete` 表示最后的第七章审计通过。
